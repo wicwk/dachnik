@@ -7,6 +7,13 @@ var snow := preload("res://world/snow_path.gd").new()
 var player := preload("res://play/player.gd").new()
 var rng := RandomNumberGenerator.new()
 
+const Action := preload("res://play/interactable.gd")
+var menu := preload("res://play/pause_menu.gd").new()
+var foley := preload("res://play/foley.gd").new()
+var actions := {}
+var portables := []
+var leaves := []
+
 func _ready():
 	var start := Time.get_ticks_msec()
 	rng.seed = 993
@@ -23,8 +30,18 @@ func _ready():
 	b.finish()
 	player.name = "Player"
 	add_child(player)
+	menu.name = "PauseMenu"
+	foley.name = "Foley"
+	add_child(menu)
+	add_child(foley)
+	_register()
 	print("Yard ready in ",Time.get_ticks_msec()-start," ms")
-	if "--views" in OS.get_cmdline_user_args(): _views()
+	var args := OS.get_cmdline_user_args()
+	if "--views" in args: add_child(load("res://tests/views.gd").new())
+	if "--benchmark" in args: add_child(load("res://tests/benchmark.gd").new())
+	if "--check" in args and not Engine.has_meta("checking"):
+		Engine.set_meta("checking",true)
+		get_tree().root.add_child.call_deferred(load("res://tests/route.gd").new())
 
 func _lighting(b):
 	var env := Environment.new()
@@ -81,7 +98,7 @@ func _fence(b):
 		for i in range(3): b.ball(gate,Vector3(-.09-i*.155,y,.038),Vector3(.02,.015,.013),"steel")
 	b.box(gate,Vector3(-1.288,.91,.053),Vector3(.363,.047,.045),"metal")
 	b.cyl(gate,Vector3(-1.24,.975,.054),.016,.103,"metal")
-	gate.rotation.y = -PI*.5
+	gate.rotation.y = 0.
 	var post := Vector3(-1.144,.94,.085)
 	var blue = b.mat("steel").duplicate()
 	blue.albedo_color = Color("617978")
@@ -111,7 +128,7 @@ func _span(b,a:Vector3,c:Vector3,height:float):
 	for y in [.32,height-.21]:
 		b.box(group,Vector3(width/2,y,-.046),Vector3(width,.089,.056),"dark")
 		b.box(group,Vector3(width/2,y+.048,-.048),Vector3(width,.027,.064),"snow")
-	b.solid(group,Vector3(width/2,.83,0),Vector3(width+.11,1.96,.14))
+	b.solid(group,Vector3(width/2,.83,0),Vector3(width+.045,1.96,.14))
 
 func _picket(b,node,x,h,w):
 	var height: float = h+rng.randf_range(-.044,.04)
@@ -122,18 +139,27 @@ func _picket(b,node,x,h,w):
 	for y in [.315,h-.21]:
 		b.box(node,Vector3(x,y,.019),Vector3(.012,.012,.006),"metal")
 
-func _views():
-	await get_tree().physics_frame
-	player.set_physics_process(false)
-	var cam := player.cam
-	for view in [
-		["gate",Vector3(0,1.68,1),Vector3(-1.67,1.08,-12)],
-		["porch",Vector3(-1.96,1.68,-12.36),Vector3(-3.17,1.04,-15.21)],
-		["room",Vector3(-4.84,2.19,-18.48),Vector3(-5.58,1.81,-16.55)],
-		["yard",Vector3(-.17,1.68,-5.7),Vector3(-.72,1.53,-14.5)]]:
-		cam.global_position = view[1]
-		cam.look_at(view[2])
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("/workspace/captures/"+view[0]+".png")
-		print("View ",view[0])
-	get_tree().quit()
+
+func _register():
+	leaves = [Action.new(gate,Action.Kind.HINGE,"калитку"),Action.new(house.door,Action.Kind.HINGE,"дверь")]
+	for action in leaves: actions[action.body] = action
+	for i in 2:
+		var target := house.switches[i]
+		var what := "свет в комнате" if i==0 else "свет на крыльце"
+		actions[target] = Action.new(target,Action.Kind.SWITCH,what,i)
+	for key in ["Shovel","Bucket","Mug"]:
+		var item := props.get_node(key) as StaticBody3D
+		item.set_meta("shadow_rest",item.get_node("Contact").transform)
+		var action := Action.new(item,Action.Kind.ITEM,{"Shovel":"лопату","Bucket":"ведро","Mug":"кружку"}[key])
+		actions[item] = action
+		portables.append(action)
+
+func _physics_process(delta):
+	for leaf in leaves: leaf.pivot(delta)
+	for item in portables:
+		if player.held == item: continue
+		var point:Vector3 = item.body.global_position
+		if point.y < -2 or absf(point.x)>10.55 or point.z< -30.4 or point.z>4.1: item.restore()
+	var pos := player.global_position
+	var indoors := pos.y>.41 and pos.z < -16.62
+	foley.wind(indoors,absf(house.door.rotation.y)<.06,delta)

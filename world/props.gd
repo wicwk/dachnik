@@ -96,7 +96,7 @@ func blade(u: float, v: float) -> Vector3:
 
 
 func shovel():
-	var s := portable("Shovel",Vector3(-2.946,.341,-14.75),.11)
+	var s := portable("Shovel",Vector3(-2.946,.341,-14.701),.11)
 	s.rotation.z = .30
 	s.rotation.x = -.18
 	s.position.y += .066
@@ -130,8 +130,8 @@ func shovel():
 	b.beam(s,Vector3(-.064,1.375,-.059),Vector3(.064,1.375,-.059),.015,grip,20)
 	for i in range(-5,6):
 		b.cyl(s,Vector3(.01*i,1.375,-.059),.0157,.004,grip,Vector3(0,0,PI/2))
-	b.shape(s,Vector3(0,.173,-.032),Vector3(.442,.346,.092))
-	b.shape(s,Vector3(0,.86,-.059),Vector3(.114,1.064,.079))
+	b.shape(s,Vector3(0,.182,-.032),Vector3(.442,.328,.092))
+	b.shape(s,Vector3(0,.86,-.059),Vector3(.113,1.064,.060))
 
 
 func bucket():
@@ -307,7 +307,7 @@ func grill():
 
 
 func shed():
-	var p := group(self,"Shed",Vector3(5,0,-24),-.31)
+	var p := group(self,"Shed",Vector3(6.08,0,-24),-.31)
 	# North-sloping lean-to, ventilated cladding and an inset door.
 	b.box(p,Vector3(0,1.055,0),Vector3(3.96,2.39,2.954),'dark')
 	b.solid(p,Vector3(0,1.21,0),Vector3(4.05,2.63,3.054))

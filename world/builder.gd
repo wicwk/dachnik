@@ -41,7 +41,7 @@ func mat(key) -> StandardMaterial3D:
 		m.metallic = .34 if key in ["metal","steel"] else 0
 		if key == "snow":
 			m.metallic_specular = .13
-			m.albedo_color = Color(.933,.933,.933)
+			m.albedo_color = Color(.854,.854,.854)
 	materials[key] = m
 	return m
 

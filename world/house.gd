@@ -29,6 +29,7 @@ shader_type spatial;
 uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rough : filter_linear_mipmap, repeat_enable;
+uniform vec4 glaze : source_color = vec4(0.0);
 uniform bool lining = false;
 uniform bool siding = false;
 varying vec3 p;
@@ -90,11 +91,19 @@ void fragment() {
 			}
 		}
 	}
+	if(glaze.a>.5){
+		vec3 daylight = normalize(mat3(VIEW_MATRIX)*vec3(-.42,.51,1.));
+		float broad = max(0.,dot(daylight,NORMAL));
+		float spot = pow(max(dot(normalize(daylight+VIEW),NORMAL),0.),10.);
+		float reflected = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
+		albedo = glaze.rgb*(.72+.57*broad+.29*wood.r)+vec3(.195*spot+.099*reflected);
+		ao = mix(ao,1.,.51);
+	}
 	ALBEDO = albedo*COLOR.rgb*ao;
 	ROUGHNESS = texture(rough, UV).r;
 	SPECULAR = .14;
 	NORMAL_MAP = texture(relief, UV).rgb;
-	NORMAL_MAP_DEPTH = lining ? .045 : .57;
+	NORMAL_MAP_DEPTH = (lining || glaze.a>.5) ? .045 : .57;
 }
 """
 
@@ -113,6 +122,13 @@ func _materials():
 		mat.set_shader_parameter("lining", key is Color)
 		mat.set_shader_parameter("siding", key is String and key == "paint")
 		finishes[key] = mat
+
+func _glaze(color:Color) -> ShaderMaterial:
+	if not finishes.has(color):
+		var mat: ShaderMaterial = finishes["plank"].duplicate()
+		mat.set_shader_parameter("glaze",color)
+		finishes[color] = mat
+	return finishes[color]
 
 func build(builder):
 	b = builder
@@ -366,9 +382,9 @@ func _window(p: Vector3, w: float, h: float, main := false):
 
 func _flowerpot(f:Node3D):
 	var origin := Vector3(.46,.018,-.179)
-	b.cyl(f,origin+Vector3.UP*.018,.132,.034,Color("633823"),Vector3.ZERO,32,.14)
-	b.cyl(f,origin+Vector3.UP*.1,.099,.206,Color("824931"),Vector3.ZERO,24,.135)
-	b.cyl(f,origin+Vector3.UP*.19,.14,.037,Color("a36245"),Vector3.ZERO,24)
+	b.cyl(f,origin+Vector3.UP*.018,.132,.034,_glaze(Color("653622")),Vector3.ZERO,32,.14)
+	b.cyl(f,origin+Vector3.UP*.1,.099,.206,_glaze(Color("984e30")),Vector3.ZERO,24,.135)
+	b.cyl(f,origin+Vector3.UP*.19,.14,.037,_glaze(Color("b86341")),Vector3.ZERO,24)
 	b.cyl(f,origin+Vector3.UP*.215,.124,.012,"dark")
 	for i in 27:
 		var angle := i*2.39
@@ -377,7 +393,11 @@ func _flowerpot(f:Node3D):
 		var h := .495-dist+rng.randf_range(-.057,.069)
 		var end := origin+d*dist+Vector3.UP*h
 		b.beam(f,origin+Vector3.UP*.2,end,.004,Color("424629"))
-		b.ball(f,end,Vector3(.105,.019,.167),Color("465536").lightened(rng.randf_range(0,.125)),Vector3(-.429,angle,rng.randf_range(-.39,.39)))
+		var fold := Vector3(-.429,angle,rng.randf_range(-.39,.39))
+		var vein := Basis.from_euler(fold)*Vector3(0,0,.065)
+		var hue := Color("455733").lightened((i%5)*.021)
+		b.ball(f,end,Vector3(.105,.019,.167),_glaze(hue),fold)
+		b.beam(f,end-vein+Vector3.UP*.009,end+vein+Vector3.UP*.009,.0013,Color("798453"),5)
 
 func _tread_snow(x:float,y:float,z:float):
 	var points := PackedVector3Array()
@@ -463,13 +483,13 @@ func _entrance():
 				b.ball(door,Vector3(x,y,s*.038),Vector3(.012,.012,.007),IRON)
 		# Latch, spindle and keyhole.
 		_panel(door,Vector3(-.86,.989,s*.042),Vector3(.064,.207,.012),"metal")
-		b.beam(door,Vector3(-.86,1.01,s*.041),Vector3(-.86,1.01,s*.111),.023,BRASS,16)
-		b.beam(door,Vector3(-.86,1.01,s*.11),Vector3(-.73,1.01,s*.11),.014,BRASS,16,.019)
+		b.beam(door,Vector3(-.86,1.01,s*.041),Vector3(-.86,1.01,s*.111),.023,_glaze(BRASS),16)
+		b.beam(door,Vector3(-.86,1.01,s*.11),Vector3(-.73,1.01,s*.11),.014,_glaze(BRASS),16,.019)
 		b.ball(door,Vector3(-.858,.947,s*.052),Vector3(.015,.031,.013),IRON)
 	for y in [.347,1.65]:
 		b.cyl(door,Vector3(.02,y,-.041),.016,.139,"metal")
 		_panel(door,Vector3(-.106,y,-.044),Vector3(.242,.044,.008),"metal")
-	door.rotation.y = -PI/2
+	door.rotation.y = 0.
 	for i in 2:
 		var toggle := StaticBody3D.new()
 		toggle.name = "RoomSwitch" if i==0 else "PorchSwitch"
@@ -494,8 +514,8 @@ func _lamp(p:Vector3,inside:bool):
 	add_child(light)
 	light.position = p-Vector3.UP*.135
 	light.light_color = Color("ffbb65")
-	light.light_energy = 2.15 if inside else 1.27
-	light.omni_range = 4.55 if inside else 4.93
+	light.light_energy = 1.8 if inside else 1.28
+	light.omni_range = 3.91 if inside else 4.78
 	light.omni_attenuation = .87
 	light.shadow_enabled = true
 	light.shadow_bias = .048
@@ -503,7 +523,14 @@ func _lamp(p:Vector3,inside:bool):
 	light.visible = false
 	lights.append(light)
 	var bulb := StandardMaterial3D.new()
-	bulb.albedo_color = Color("d4d0bf")
+	bulb.albedo_color = Color("f6f1dc")
+	var frosting := GradientTexture2D.new()
+	frosting.fill_from = Vector2(.5,0)
+	frosting.fill_to = Vector2(.5,1)
+	frosting.gradient = Gradient.new()
+	frosting.gradient.offsets = PackedFloat32Array([0.,.26,.62,.84,1.])
+	frosting.gradient.colors = PackedColorArray([Color("594e44"), Color("a5a096"),Color.WHITE,Color("dbdacf"), Color("b0a898")])
+	bulb.albedo_texture = frosting
 	bulb.emission_enabled = true
 	bulb.emission = Color("ffdfad")
 	bulb.emission_energy_multiplier = 0.0
@@ -511,8 +538,9 @@ func _lamp(p:Vector3,inside:bool):
 	b.ball(self,p,Vector3(.113,.149,.113),bulb)
 	b.cyl(self,p+Vector3.UP*.097,.042,.084,"metal")
 	b.cyl(self,p+Vector3.UP*.104,.218 if inside else .154,.106,
-		Color("345246") if inside else "metal",Vector3.ZERO,32,.047)
-	b.cyl(self,p+Vector3.UP*.052,.22 if inside else .158,.009,LINEN,Vector3.ZERO,32)
+		_glaze(Color("345246")) if inside else "metal",Vector3.ZERO,32,.047)
+	b.cyl(self,p+Vector3.UP*.052,.22 if inside else .158,.009,_glaze(Color("ada48e")),Vector3.ZERO,32)
+	b.cyl(self,p+Vector3.UP*.048,.075,.028,"metal",Vector3.ZERO,24,.067)
 	b.beam(self,p+Vector3.UP*.145,Vector3(p.x,3.061,p.z),.009,IRON)
 	b.cyl(self,Vector3(p.x,3.038,p.z),.063,.043,"metal")
 
