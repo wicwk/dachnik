@@ -2,6 +2,10 @@
 
 Один игрок, клавиатура и мышь. Декабрьский день на участке у озера. Двор, сени и комната находятся в одной трёхмерной сцене.
 
+[**Скачать для Windows x64**](https://raw.githubusercontent.com/wicwk/dachnik/downloads/v0.1/Dachnik-0.1-Windows-x64.zip) · [Видео игры, 23 с](https://raw.githubusercontent.com/wicwk/dachnik/downloads/v0.1/Dachnik-0.1.mp4) · [Кадры и тесты](https://raw.githubusercontent.com/wicwk/dachnik/downloads/v0.1/Dachnik-0.1-Views.zip)
+
+![Расчищенная дорожка, крыльцо и окно дома](docs/yard.png)
+
 ## Запуск
 
 **Windows 11 x64.** Распакуйте весь архив в обычную папку. Запустите `Dachnik.exe`. Оставьте `Dachnik.pck` рядом с ним. Установка Godot и интернет не нужны. При загрузке игра собирает участок и материалы. Сборка без цифровой подписи.
